@@ -274,7 +274,6 @@
         'archiveToday',
         'removePaywall',
         'archiveOrg',
-        'paywallBuster',
         'smry',
         'archiveIs',
         'archivePh',
@@ -348,15 +347,6 @@
             group: 'bypass',
             hint: 'Archive-backed lookup',
             buildUrl: (url) => `https://www.removepaywall.com/search?url=${encodeURIComponent(url)}`
-        },
-        // Live audit 2026-03-14: PaywallBuster redirects `/articles` to `/articles/`,
-        // so the canonical builder includes the trailing slash to avoid an extra hop.
-        paywallBuster: {
-            id: 'paywallBuster',
-            label: 'PaywallBuster',
-            group: 'bypass',
-            hint: 'Multi-tool launcher',
-            buildUrl: (url) => `https://paywallbuster.com/articles/?article=${encodeURIComponent(url)}`
         },
         // Live audit 2026-03-14: SMRY still resolves article URLs through its encoded proxy path.
         smry: {
@@ -2785,7 +2775,6 @@
             'archive.ph',
             'web.archive.org',
             'removepaywall.com',
-            'paywallbuster.com',
             'smry.ai',
             'similarweb.com'
         ].some((host) => document.referrer.includes(host));

@@ -91,6 +91,7 @@ Extension ports, adaptive routing, and the community registry remain [roadmap wo
 - The first-wave packs target Medium-family pages, Bloomberg, Los Angeles Times, MIT Technology Review, Globe and Mail, and selected Australian Community Media publications
 - If a page loads late or changes after in-page navigation, use **Apply Local Fixes** from the dropdown or userscript menu to rerun the pack
 - When a structured `articleBody` is still present in page metadata, the script can append a clean local recovery block without sending data anywhere
+- **Statista is not supported.** `statista.com` is matched, but it has no rule pack and no site-specific routing, so it only gets the generic **Try All** services, which are not verified to return Statista content
 
 ### Local Reliability Tracking
 
@@ -107,11 +108,11 @@ Extension ports, adaptive routing, and the community registry remain [roadmap wo
 
 ## Services
 
-The menu groups eight destinations by purpose. Service selection opens another tab; it does not retrieve and replace article text inside the current page.
+The menu groups seven destinations by purpose. Service selection opens another tab; it does not retrieve and replace article text inside the current page.
 
 | Group | Destinations | Purpose |
 |---|---|---|
-| Bypass services | RemovePaywall · PaywallBuster · SMRY | Archive-backed lookup, multi-tool launcher, reader/summary route |
+| Bypass services | RemovePaywall · SMRY | Archive-backed lookup, reader/summary route |
 | Archive services | Archive.today · Archive.is · Archive.ph · Archive.org / Wayback Machine | Snapshot lookup and archive alternatives |
 | Analysis tools | SimilarWeb | Domain analysis; not an article bypass |
 

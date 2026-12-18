@@ -7,6 +7,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 This changelog was reconstructed from the public Greasy Fork version history:
 https://greasyfork.org/en/scripts/495817-paywall-bypass-script-12ft-io-google-cache-paywallbuster-com/versions
 
+## [Unreleased]
+
+### Removed
+
+- The dead PaywallBuster service from the service catalog, default order, referrer detection, and `services.json`. Saved service orders that still list it are cleaned up automatically. The script title is unchanged on purpose (see #9).
+
+### Changed
+
+- README now states that Statista is not supported (no rule pack, untested routing)
+
 ## [2.1.0] - 2026-03-15
 
 ### Added
