@@ -44,14 +44,6 @@
       "category": "bypass"
     },
     {
-      "id": "paywall_buster",
-      "name": "PaywallBuster",
-      "url_pattern": "https://paywallbuster.com/articles/?article={url}",
-      "status": "active",
-      "best_for": [],
-      "category": "bypass"
-    },
-    {
       "id": "smry",
       "name": "SMRY",
       "url_pattern": "https://smry.ai/{url_without_scheme}",
