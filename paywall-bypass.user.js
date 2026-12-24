@@ -1078,7 +1078,7 @@
     }
 
     /**
-     * Turns a service on or off, refusing to disable the last enabled one.
+     * Turns a service on or off, refusing to disable the last enabled bypass (non-analysis) one.
      *
      * @param {string} serviceId The service to change.
      * @param {boolean} enabled The desired state.
@@ -1092,7 +1092,7 @@
         const next = enabled
             ? disabledServices.filter((id) => id !== serviceId)
             : disabledServices.concat(disabledServices.includes(serviceId) ? [] : [serviceId]);
-        if (!serviceOrder.some((id) => !next.includes(id))) {
+        if (!serviceOrder.some((id) => !next.includes(id) && SERVICE_DEFINITIONS[id].group !== 'analysis')) {
             showToast('At least one service must stay on.');
             return false;
         }
@@ -2736,8 +2736,8 @@
         }
 
         const disabled = Array.from(new Set(value.filter((serviceId) => typeof serviceId === 'string' && SERVICE_DEFINITIONS[serviceId])));
-        const allIds = Object.keys(SERVICE_DEFINITIONS);
-        return allIds.some((serviceId) => !disabled.includes(serviceId)) ? disabled : [];
+        const bypassIds = Object.keys(SERVICE_DEFINITIONS).filter((serviceId) => SERVICE_DEFINITIONS[serviceId].group !== 'analysis');
+        return bypassIds.some((serviceId) => !disabled.includes(serviceId)) ? disabled : [];
     }
 
     /**
