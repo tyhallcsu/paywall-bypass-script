@@ -34,3 +34,5 @@ Written 2026-09-30 when a session ran out of context. Trust `git log` / `gh` ove
 ## Open feedback issues (all `from-feedback`)
 
 #4 Statista · #5 archive services to Greasy Fork · #6 dead PaywallBuster + publish (blocked by #9) · #7 per-service toggles · #8 AdGuard test · #9 identity (this work) · #10 thread replies (blocked by #6).
+
+- 2026-12-24 (F1224 lane 027): #7 per-service toggles/reorder implemented under dropdown "Customize Services"; test `test/service-settings.mjs` (in `npm run check`). Manager-menu commands still list turned-off services until the page reloads; not browser-tested.

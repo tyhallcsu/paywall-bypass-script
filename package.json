@@ -5,7 +5,8 @@
   "description": "Dev tooling for paywall-bypass.user.js. The userscript itself has no dependencies.",
   "type": "module",
   "scripts": {
-    "check": "node --check paywall-bypass.user.js && node scripts/check-identity.mjs && node scripts/check-services.mjs",
+    "check": "node --check paywall-bypass.user.js && node scripts/check-identity.mjs && node scripts/check-services.mjs && node test/service-settings.mjs",
+    "test:service-settings": "node test/service-settings.mjs",
     "test:update-identity": "node test/update-identity.mjs"
   },
   "devDependencies": {

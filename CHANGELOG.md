@@ -9,6 +9,10 @@ https://greasyfork.org/en/scripts/495817-paywall-bypass-script-12ft-io-google-ca
 
 ## [Unreleased]
 
+### Added
+
+- **Customize Services** in the dropdown: per-service on/off toggles and up/down reordering (keyboard accessible). Turned-off services are hidden and skipped by Try All; at least one stays on. Saved in GM storage as `disabledServices`, included in Export/Import Settings (#7).
+
 ### Removed
 
 - The dead PaywallBuster service from the service catalog, default order, referrer detection, and `services.json`. Saved service orders that still list it are cleaned up automatically. The script title is unchanged on purpose (see #9).

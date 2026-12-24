@@ -104,7 +104,8 @@ Extension ports, adaptive routing, and the community registry remain [roadmap wo
 - Use the userscript manager menu to hide or show the floating button
 - Use **Export Settings** to copy your config and local stats as JSON
 - Use **Import Settings** to restore the same setup on another browser or device
-- Advanced users can reorder the default service priority in the `DEFAULT_SERVICE_ORDER` array near the top of [paywall-bypass.user.js](paywall-bypass.user.js)
+- Open the dropdown (▾) and choose **Customize Services** to turn each service on or off and move it up or down. Turned-off services are hidden from the menu and skipped by Try All; at least one service always stays on
+- Your on/off choices and order are saved, included in **Export Settings** / **Import Settings**, and fall back to the defaults if the stored data is malformed
 
 ## Services
 

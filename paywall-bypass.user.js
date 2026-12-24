@@ -268,7 +268,8 @@
     const GM_COMPAT = typeof GM === 'object' && GM ? GM : null;
 
     // --- User Configuration ---
-    // Reorder these service IDs to change default priority.
+    // Default service priority. Users can also turn services on/off and reorder them from
+    // "Customize Services" in the dropdown menu; that choice is stored and overrides this list.
     // The first supported entry becomes the fallback "first try" service when no site-specific rule applies.
     const DEFAULT_SERVICE_ORDER = [
         'archiveToday',
@@ -299,6 +300,7 @@
     const STORAGE_KEYS = {
         showFloatingButton: 'showFloatingButton',
         serviceOrder: 'serviceOrder',
+        disabledServices: 'disabledServices',
         serviceHistory: 'serviceHistory',
         pendingFeedback: 'pendingFeedback'
     };
@@ -426,6 +428,8 @@
     // --- Persistent State ---
     let showFloatingButton = true;
     let serviceOrder = sanitizeServiceOrder(DEFAULT_SERVICE_ORDER);
+    let disabledServices = [];
+    let serviceSettingsOpen = false;
     let serviceHistory = [];
     let pendingFeedback = null;
     let feedbackSnoozeUntil = 0;
@@ -462,6 +466,7 @@
     async function bootstrap() {
         showFloatingButton = await getStoredValue(STORAGE_KEYS.showFloatingButton, true);
         serviceOrder = sanitizeServiceOrder(await getStoredValue(STORAGE_KEYS.serviceOrder, DEFAULT_SERVICE_ORDER));
+        disabledServices = sanitizeDisabledServices(await getStoredValue(STORAGE_KEYS.disabledServices, []));
         serviceHistory = sanitizeServiceHistory(await getStoredValue(STORAGE_KEYS.serviceHistory, []));
         pendingFeedback = sanitizePendingFeedback(await getStoredValue(STORAGE_KEYS.pendingFeedback, null));
 
@@ -861,12 +866,23 @@
 
         ui.dropdown.textContent = '';
 
+        if (serviceSettingsOpen) {
+            renderServiceSettings();
+            return;
+        }
+
         const quickActions = [{
                 id: 'tryAll',
                 label: 'Try All',
                 hint: `Open top ${Math.min(QUICK_TRY_LIMIT, getPrioritizedServices(false).length)} services`,
                 group: 'quick'
             }];
+        quickActions.push({
+            id: 'customizeServices',
+            label: 'Customize Services',
+            hint: 'Turn services on or off and change their order',
+            group: 'quick'
+        });
         if (getApplicableLocalRulePacks().length) {
             quickActions.unshift({
                 id: 'applyLocalFixes',
@@ -932,6 +948,8 @@
                     badgeRow.appendChild(createChip('Default'));
                 } else if (service.id === 'applyLocalFixes') {
                     badgeRow.appendChild(createChip(appliedLocalRulePackIds.length ? 'Active' : 'Local'));
+                } else if (service.id === 'customizeServices') {
+                    badgeRow.appendChild(createChip('Settings'));
                 } else {
                     if (bestServiceId === service.id) {
                         badgeRow.appendChild(createChip('Recommended'));
@@ -949,6 +967,11 @@
                         runTryAll('dropdown');
                     } else if (service.id === 'applyLocalFixes') {
                         rerunClientSideRulePacks('dropdown');
+                    } else if (service.id === 'customizeServices') {
+                        serviceSettingsOpen = true;
+                        renderDropdown();
+                        focusMenuItem(0);
+                        return;
                     } else {
                         launchService(service.id, 'dropdown');
                     }
@@ -960,6 +983,144 @@
 
             ui.dropdown.appendChild(section);
         });
+    }
+
+    /**
+     * Renders the in-menu settings view with an on/off toggle and up/down controls per service.
+     *
+     * @returns {void}
+     */
+    function renderServiceSettings() {
+        const section = document.createElement('div');
+        section.className = 'bypass-group';
+
+        const title = document.createElement('div');
+        title.className = 'bypass-group-title';
+        title.textContent = 'Customize Services';
+        section.appendChild(title);
+
+        const addRow = (key, labelText, hintText, role, checked, onActivate, extraClass) => {
+            const option = document.createElement('button');
+            option.type = 'button';
+            option.className = `bypass-option${extraClass ? ` ${extraClass}` : ''}`;
+            option.setAttribute('role', role);
+            if (typeof checked === 'boolean') {
+                option.setAttribute('aria-checked', checked ? 'true' : 'false');
+            }
+            option.tabIndex = -1;
+            option.dataset.settingsKey = key;
+
+            const textWrapper = document.createElement('span');
+            textWrapper.className = 'bypass-option-text';
+            const label = document.createElement('span');
+            label.className = 'bypass-option-label';
+            label.textContent = labelText;
+            textWrapper.appendChild(label);
+            if (hintText) {
+                const hint = document.createElement('span');
+                hint.className = 'bypass-option-hint';
+                hint.textContent = hintText;
+                textWrapper.appendChild(hint);
+            }
+            option.appendChild(textWrapper);
+            option.addEventListener('click', (event) => {
+                event.stopPropagation();
+                onActivate();
+            });
+            section.appendChild(option);
+        };
+
+        addRow('back', 'Back to menu', '', 'menuitem', undefined, () => {
+            serviceSettingsOpen = false;
+            renderDropdown();
+            focusMenuItem(0);
+        });
+
+        serviceOrder.forEach((serviceId, index) => {
+            const service = SERVICE_DEFINITIONS[serviceId];
+            const enabled = !disabledServices.includes(serviceId);
+            addRow(`toggle:${serviceId}`, `${service.label}: ${enabled ? 'On' : 'Off'}`,
+                enabled ? 'Included in Try All and the menu' : 'Hidden and skipped by Try All',
+                'menuitemcheckbox', enabled, () => setServiceEnabled(serviceId, !enabled));
+            if (index > 0) {
+                addRow(`up:${serviceId}`, `Move ${service.label} up`, '', 'menuitem', undefined,
+                    () => moveService(serviceId, -1), 'bypass-move');
+            }
+            if (index < serviceOrder.length - 1) {
+                addRow(`down:${serviceId}`, `Move ${service.label} down`, '', 'menuitem', undefined,
+                    () => moveService(serviceId, 1), 'bypass-move');
+            }
+        });
+
+        ui.dropdown.appendChild(section);
+    }
+
+    /**
+     * Persists the service settings and refreshes everything that depends on them.
+     *
+     * @param {string} focusKey Control to refocus in the settings view.
+     * @param {string} [fallbackServiceId] Service whose toggle gets focus if that control no longer exists.
+     * @returns {void}
+     */
+    function commitServiceSettings(focusKey, fallbackServiceId) {
+        setStoredValue(STORAGE_KEYS.serviceOrder, serviceOrder);
+        setStoredValue(STORAGE_KEYS.disabledServices, disabledServices);
+        renderFloatingButtonState();
+        renderDropdown();
+        if (serviceSettingsOpen) {
+            const items = Array.from(ui.dropdown.querySelectorAll('.bypass-option'));
+            const target = items.find((item) => item.dataset.settingsKey === focusKey)
+                || items.find((item) => item.dataset.settingsKey === `toggle:${fallbackServiceId}`);
+            if (target) {
+                target.focus();
+            }
+        }
+    }
+
+    /**
+     * Turns a service on or off, refusing to disable the last enabled one.
+     *
+     * @param {string} serviceId The service to change.
+     * @param {boolean} enabled The desired state.
+     * @returns {boolean} Whether the change was applied.
+     */
+    function setServiceEnabled(serviceId, enabled) {
+        if (!SERVICE_DEFINITIONS[serviceId]) {
+            return false;
+        }
+
+        const next = enabled
+            ? disabledServices.filter((id) => id !== serviceId)
+            : disabledServices.concat(disabledServices.includes(serviceId) ? [] : [serviceId]);
+        if (!serviceOrder.some((id) => !next.includes(id))) {
+            showToast('At least one service must stay on.');
+            return false;
+        }
+
+        disabledServices = next;
+        commitServiceSettings(`toggle:${serviceId}`);
+        return true;
+    }
+
+    /**
+     * Moves a service one slot up (-1) or down (+1) in the saved order.
+     *
+     * @param {string} serviceId The service to move.
+     * @param {number} direction -1 for earlier, 1 for later.
+     * @returns {boolean} Whether the order changed.
+     */
+    function moveService(serviceId, direction) {
+        const index = serviceOrder.indexOf(serviceId);
+        const target = index + direction;
+        if (index < 0 || target < 0 || target >= serviceOrder.length) {
+            return false;
+        }
+
+        const next = serviceOrder.slice();
+        [next[index], next[target]] = [next[target], next[index]];
+        serviceOrder = next;
+        commitServiceSettings(`${direction < 0 ? 'up' : 'down'}:${serviceId}`, serviceId);
+        return true;
     }
 
     function toggleDropdown(forceVisible, focusFirstItem) {
@@ -980,6 +1141,11 @@
     function setDropdownVisibility(visible, focusFirstItem) {
         if (!ui.dropdown) {
             return;
+        }
+
+        if (!visible && serviceSettingsOpen) {
+            serviceSettingsOpen = false;
+            renderDropdown();
         }
 
         ui.dropdown.classList.toggle('show', visible);
@@ -2246,6 +2412,7 @@
             exportedAt: new Date().toISOString(),
             showFloatingButton,
             serviceOrder,
+            disabledServices,
             serviceHistory
         };
 
@@ -2407,12 +2574,17 @@
                 serviceOrder = sanitizeServiceOrder(parsed.serviceOrder);
             }
 
+            if (Array.isArray(parsed.disabledServices)) {
+                disabledServices = sanitizeDisabledServices(parsed.disabledServices);
+            }
+
             if (Array.isArray(parsed.serviceHistory)) {
                 serviceHistory = sanitizeServiceHistory(parsed.serviceHistory);
             }
 
             setStoredValue(STORAGE_KEYS.showFloatingButton, showFloatingButton);
             setStoredValue(STORAGE_KEYS.serviceOrder, serviceOrder);
+            setStoredValue(STORAGE_KEYS.disabledServices, disabledServices);
             setStoredValue(STORAGE_KEYS.serviceHistory, serviceHistory);
 
             renderFloatingButtonState();
@@ -2474,6 +2646,7 @@
         return serviceOrder
             .map((serviceId) => SERVICE_DEFINITIONS[serviceId])
             .filter(Boolean)
+            .filter((service) => !disabledServices.includes(service.id))
             .filter((service) => !service.supports || service.supports(currentUrl));
     }
 
@@ -2548,6 +2721,23 @@
         });
 
         return sanitized;
+    }
+
+    /**
+     * Normalizes the stored list of disabled service IDs. Malformed data, or a list that would
+     * leave no service enabled, falls back to "everything enabled".
+     *
+     * @param {unknown} value The raw stored disabled-services payload.
+     * @returns {string[]} A de-duplicated list of valid disabled service IDs.
+     */
+    function sanitizeDisabledServices(value) {
+        if (!Array.isArray(value)) {
+            return [];
+        }
+
+        const disabled = Array.from(new Set(value.filter((serviceId) => typeof serviceId === 'string' && SERVICE_DEFINITIONS[serviceId])));
+        const allIds = Object.keys(SERVICE_DEFINITIONS);
+        return allIds.some((serviceId) => !disabled.includes(serviceId)) ? disabled : [];
     }
 
     /**
