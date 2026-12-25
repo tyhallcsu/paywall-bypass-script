@@ -21,7 +21,6 @@
 // Scope: the navigate-to-.user.js install/update flow. Tampermonkey's periodic background
 // @updateURL check is a different code path and is not exercised here.
 
-import { chromium } from '@playwright/test';
 import { createServer } from 'node:http';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync, readFileSync, readdirSync, existsSync } from 'node:fs';
@@ -30,6 +29,20 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+
+// @playwright/test is a devDependency. A fresh checkout (CI gate, review worktree) has no
+// node_modules, so install the locked devDependencies once instead of dying on the import.
+async function loadChromium() {
+  try {
+    return (await import('@playwright/test')).chromium;
+  } catch (err) {
+    if (err?.code !== 'ERR_MODULE_NOT_FOUND') throw err;
+    console.log('@playwright/test not installed; running npm ci for devDependencies...');
+    execFileSync('npm', ['ci', '--no-audit', '--no-fund'], { cwd: ROOT, stdio: 'inherit' });
+    return (await import('@playwright/test')).chromium;
+  }
+}
+const chromium = await loadChromium();
 const EVIDENCE = join(ROOT, 'docs/evidence/update-identity');
 const TM_ID = 'dhdgffkkebhmkfjojejmpbldmpobfkfo'; // Tampermonkey's Chrome Web Store id
 
