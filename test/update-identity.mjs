@@ -12,6 +12,7 @@
 // would mean nothing.
 //
 //   TM_EXTENSION_PATH=/path/to/unpacked/tampermonkey node test/update-identity.mjs [--runs=2]
+//   (TM_EXTENSION_PATH is optional when Tampermonkey is installed in a local Chrome profile.)
 //
 // Only the @updateURL/@downloadURL lines are rewritten, to point at a 127.0.0.1 server on an
 // ephemeral port. Nothing touches the public web. Each case uses a throwaway Chrome profile
@@ -23,19 +24,58 @@
 import { chromium } from '@playwright/test';
 import { createServer } from 'node:http';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, mkdirSync, rmSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdtempSync, writeFileSync, mkdirSync, rmSync, readFileSync, readdirSync, existsSync } from 'node:fs';
+import { tmpdir, homedir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const EVIDENCE = join(ROOT, 'docs/evidence/update-identity');
-const EXT = process.env.TM_EXTENSION_PATH;
+const TM_ID = 'dhdgffkkebhmkfjojejmpbldmpobfkfo'; // Tampermonkey's Chrome Web Store id
+
+// TM_EXTENSION_PATH wins. Otherwise use the newest Tampermonkey already unpacked in a local
+// Chrome/Chromium profile, so `node test/update-identity.mjs` works without extra setup.
+function findInstalledTampermonkey() {
+  const home = homedir();
+  const roots = [
+    join(home, 'Library/Application Support/Google/Chrome'),
+    join(home, 'Library/Application Support/Chromium'),
+    join(home, '.config/google-chrome'),
+    join(home, '.config/chromium'),
+  ];
+  const cmpVer = (a, b) => {
+    const pa = a.split(/[._]/).map(Number), pb = b.split(/[._]/).map(Number);
+    for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+      const d = (pa[i] || 0) - (pb[i] || 0);
+      if (d) return d;
+    }
+    return 0;
+  };
+  const found = [];
+  for (const root of roots) {
+    let profiles = [];
+    try { profiles = readdirSync(root); } catch { continue; }
+    for (const prof of profiles) {
+      const extDir = join(root, prof, 'Extensions', TM_ID);
+      let vers = [];
+      try { vers = readdirSync(extDir); } catch { continue; }
+      for (const v of vers) {
+        const dir = join(extDir, v);
+        if (existsSync(join(dir, 'manifest.json'))) found.push({ v, dir });
+      }
+    }
+  }
+  found.sort((a, b) => cmpVer(b.v, a.v));
+  return found[0]?.dir;
+}
+
+const EXT = process.env.TM_EXTENSION_PATH || findInstalledTampermonkey();
 const RUNS = Number((process.argv.find((a) => a.startsWith('--runs=')) || '--runs=2').split('=')[1]) || 2;
 const RENAMED_COMMIT = '98a5e29';
 
 if (!EXT) {
-  console.error('TM_EXTENSION_PATH is not set. Point it at an unpacked Tampermonkey directory.');
+  console.error('TM_EXTENSION_PATH is not set and no installed Tampermonkey was found in a local Chrome profile.');
+  console.error('Point TM_EXTENSION_PATH at an unpacked Tampermonkey directory.');
   process.exit(2);
 }
 
